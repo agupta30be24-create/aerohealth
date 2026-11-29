@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AeroHealth · Fleet monitor</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <!-- top bar -->
+  <header class="glass topbar">
+    <a class="brand" href="./" title="Back to the home page">AeroHealth <b>Engine remaining-life monitor</b></a>
+    <nav id="sources" class="tabs">
+      <a class="home" href="./">← Home</a>
+      <button data-src="fleet" class="active">NASA FD001 test fleet</button>
+      <button data-src="upload" class="upload-tab">Upload engine data</button>
+    </nav>
+    <label class="switch" id="evalWrap" title="True remaining life is unknown in real operation; only the NASA test set has it.">
+      <input type="checkbox" id="evalMode" /><span></span> Evaluation mode
+    </label>
+  </header>
+
+  <!-- left: fleet panel -->
+  <aside id="fleetPanel" class="glass panel left"></aside>
+
+  <!-- right: engine panel -->
+  <aside id="enginePanel" class="glass panel right"></aside>
+
+  <!-- bottom: view controls + colour scale -->
+  <footer class="glass bottombar">
+    <div class="views">
+      <button id="btnFleet" class="active">Fleet</button>
+      <button id="btnInspect">Inspect engine</button>
+      <button id="btnExplode">Exploded view</button>
+    </div>
+    <div class="scale"><span>shortens life</span><i></i><span>extends life</span></div>
+    <div class="hint">drag to orbit · scroll to zoom · click an engine</div>
+  </footer>
+
+  <!-- upload panel -->
+  <section id="uploadPanel" class="glass upload hidden">
+    <button class="close" id="uploadClose" title="close">×</button>
+    <h2>Analyse your own engines</h2>
+    <p class="muted">A sensor file with one row per engine per cycle, 26 columns:
+      <code>engine, cycle, op1, op2, op3, s1 … s21</code> (NASA <code>.txt</code> or <code>.csv</code>).
+      Each engine needs at least 30 cycles at FD001's flight condition.</p>
+    <label class="drop" id="dropzone">
+      <input type="file" id="fileInput" accept=".txt,.csv,.tsv" hidden />
+      <div class="drop-icon">⇪</div>
+      <div><b>Choose a file</b> or drag it here</div>
+    </label>
+    <div class="examples">
+      <span class="muted">or try:</span>
+      <button data-example="sample_engines_1condition.csv">5 engines from the NASA FD001 test set</button>
+    </div>
+    <div id="uploadStatus"></div>
+    <p class="muted small server-only">Nothing is fitted on your file: it is scaled with the training scaler and passed to the trained model.</p>
+    <div class="alert info offline-note">Uploading needs the project's Python server, which this online version (GitHub Pages) cannot run.
+      To analyse your own file, download the project from
+      <a href="https://github.com/agupta30be24-create/aerohealth">GitHub</a>, run <code>python app/server.py</code> and open
+      <code>http://localhost:8765</code>. Everything else on this site works online.</div>
+  </section>
+
+  <div id="dropOverlay" class="drop-overlay hidden"><div>Drop your engine sensor file</div></div>
+  <div id="tooltip" class="tooltip hidden"></div>
+  <div id="loader" class="loader"><div class="spinner"></div><div id="loaderText">Loading…</div></div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
