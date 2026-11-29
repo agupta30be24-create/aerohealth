@@ -3,81 +3,129 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AeroHealth</title>
-  <link rel="stylesheet" href="style.css" />
-  <script type="importmap">
-    { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
-  </script>
+  <title>AeroHealth · Engine remaining-life prediction</title>
+  <meta name="description" content="Predicts how many flight cycles a jet engine has left, turns it into a failure-risk level, and explains why." />
+  <link rel="stylesheet" href="home.css" />
 </head>
 <body>
-  <div id="stage"></div>
 
-  <!-- top bar -->
-  <header class="glass topbar">
-    <div class="brand">AeroHealth <b>Engine remaining-life monitor</b></div>
-    <nav id="sources" class="tabs">
-      <button data-src="FD001" class="active">FD001</button>
-      <button data-src="FD002">FD002</button>
-      <button data-src="FD003">FD003</button>
-      <button data-src="FD004">FD004</button>
-      <button data-src="upload" class="upload-tab">Upload engine data</button>
-    </nav>
-    <label class="switch" id="evalWrap" title="True remaining life is unknown in real operation; only the NASA benchmark has it.">
-      <input type="checkbox" id="evalMode" /><span></span> Evaluation mode
-    </label>
+  <!-- navigation -->
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="logo" href="./">AeroHealth</a>
+      <nav class="links">
+        <a href="#how">How it works</a>
+        <a href="#risk">Risk levels</a>
+        <a href="#use">What you can do</a>
+        <a href="#data">Data</a>
+        <a class="btn small" href="monitor.html">Open the monitor</a>
+      </nav>
+    </div>
   </header>
 
-  <!-- left: fleet HUD -->
-  <aside id="fleetPanel" class="glass panel left"></aside>
-
-  <!-- right: engine HUD -->
-  <aside id="enginePanel" class="glass panel right"></aside>
-
-  <!-- bottom: view controls + colour scale -->
-  <footer class="glass bottombar">
-    <div class="views">
-      <button id="btnFleet" class="active">Fleet</button>
-      <button id="btnInspect">Inspect engine</button>
-      <button id="btnExplode">Exploded view</button>
+  <!-- hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow">Predictive maintenance · NASA C-MAPSS FD001</div>
+        <h1>How many flights does this engine have left?</h1>
+        <p class="lead">AeroHealth reads a jet engine's sensor data, predicts its <b>remaining useful life (RUL)</b> in flight
+          cycles, turns that into a <b>failure-risk level</b>, and shows <b>why</b> the model decided so.</p>
+        <div class="cta">
+          <a class="btn" href="monitor.html">Open the fleet monitor</a>
+          <a class="btn ghost" href="monitor.html?upload=1">Upload engine data</a>
+        </div>
+      </div>
+      <a class="preview" href="monitor.html" title="Open the fleet monitor">
+        <img src="img/fleet.jpg" alt="The AeroHealth fleet monitor: 100 test engines on a radar chart, engine 68 selected" />
+      </a>
     </div>
-    <div class="scale"><span>shortens life</span><i></i><span>extends life</span></div>
-    <div class="hint">drag to orbit · scroll to zoom · click an engine</div>
-  </footer>
-
-  <!-- upload panel -->
-  <section id="uploadPanel" class="glass upload hidden">
-    <button class="close" id="uploadClose" title="close">×</button>
-    <h2>Analyse your own engines</h2>
-    <p class="muted">Drop a sensor file anywhere on the page, or choose one. One row per engine per cycle:
-      <code>engine, cycle, op1, op2, op3, s1 … s21</code> (C-MAPSS format, NASA <code>.txt</code> or <code>.csv</code>).</p>
-    <label class="drop" id="dropzone">
-      <input type="file" id="fileInput" accept=".txt,.csv,.tsv" hidden />
-      <div class="drop-icon">⇪</div>
-      <div><b>Choose a file</b> or drag it here</div>
-    </label>
-    <div class="examples">
-      <span class="muted">or try a real NASA example:</span>
-      <button data-example="sample_engines_1condition.csv">5 engines · 1 flight condition</button>
-      <button data-example="sample_engines_6conditions.csv">5 engines · 6 flight conditions</button>
-    </div>
-    <label class="model">Trained model
-      <select id="modelSelect">
-        <option value="auto">Auto (suggested from your data)</option>
-        <option value="FD001">FD001: 1 condition, HPC fault</option>
-        <option value="FD002">FD002: 6 conditions, HPC fault</option>
-        <option value="FD003">FD003: 1 condition, HPC + fan faults</option>
-        <option value="FD004">FD004: 6 conditions, HPC + fan faults</option>
-      </select>
-    </label>
-    <div id="uploadStatus"></div>
-    <p class="muted small">Your file is processed on this computer by <code>app/server.py</code>. Nothing is fitted on it:
-      it is transformed with what was learned from the training engines, then passed to the trained model.</p>
   </section>
 
-  <div id="dropOverlay" class="drop-overlay hidden"><div>Drop your engine sensor file</div></div>
-  <div id="tooltip" class="tooltip hidden"></div>
-  <div id="loader" class="loader"><div class="spinner"></div><div id="loaderText">Loading…</div></div>
+  <!-- key numbers -->
+  <section class="wrap stats">
+    <div class="stat"><div class="value">13.89</div><div class="label">cycles average error (test RMSE), XGBoost over 5 seeds</div></div>
+    <div class="stat"><div class="value">23 of 25</div><div class="label">engines that fail within 30 cycles are flagged HIGH</div></div>
+    <div class="stat"><div class="value">0</div><div class="label">failing engines rated LOW</div></div>
+    <div class="stat"><div class="value">HPC</div><div class="label">top sensors (s11, s3) sit at the high-pressure compressor, the known fault</div></div>
+  </section>
 
-  <script type="module" src="main.js"></script>
+  <!-- problem -->
+  <section class="wrap section">
+    <h2>Why this matters</h2>
+    <div class="two">
+      <p>Aircraft engines are usually serviced on a fixed schedule or after something goes wrong. Servicing too early
+        throws away good engine life; servicing too late risks a failure in flight.</p>
+      <p><b>Predictive maintenance</b> uses each engine's own sensor readings to estimate how long it can keep flying,
+        so maintenance is planned just before it is needed. AeroHealth also says how sure it is and why, so an engineer
+        can check the reasoning instead of trusting a black box.</p>
+    </div>
+  </section>
+
+  <!-- how it works -->
+  <section class="wrap section" id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><b>Sensor readings</b>15 useful sensors (temperatures, pressures, speeds), one row per flight cycle.</li>
+      <li><span class="n">2</span><b>Last 30 cycles</b>A 30-cycle window shows the trend. Single readings are too noisy.</li>
+      <li><span class="n">3</span><b>Predict RUL</b>XGBoost reads 90 summary numbers (mean, trend, min, max …) and predicts the cycles left.</li>
+      <li><span class="n">4</span><b>Risk level</b>A calibrated probability turns the RUL into HIGH, MEDIUM or LOW.</li>
+      <li><span class="n">5</span><b>Explain</b>SHAP shows which sensors shortened or extended the predicted life.</li>
+    </ol>
+    <p class="note">We compared five models (Random Forest, XGBoost, LSTM, GRU, 1D-CNN) over five random seeds.
+      XGBoost had the lowest test error, so it powers this website.</p>
+  </section>
+
+  <!-- risk levels -->
+  <section class="wrap section" id="risk">
+    <h2>Risk levels</h2>
+    <div class="cards three">
+      <div class="card level HIGH"><div class="tag">HIGH · act now</div>
+        <p>Chance of failing within <b>30 cycles</b> is at least 50%.<br><span class="muted">In practice: predicted RUL ≤ 31.6 cycles.</span></p></div>
+      <div class="card level MEDIUM"><div class="tag">MEDIUM · plan maintenance</div>
+        <p>Chance of failing within <b>60 cycles</b> is at least 50%.<br><span class="muted">In practice: predicted RUL ≤ 63.3 cycles.</span></p></div>
+      <div class="card level LOW"><div class="tag">LOW</div>
+        <p>Neither of the above.<br><span class="muted">No action needed yet.</span></p></div>
+    </div>
+    <p class="note">The cut-offs 31.6 and 63.3 are not picked by hand: a logistic regression learns them from validation
+      engines. They sit slightly above 30 and 60 because the model tends to predict a little too late near failure.</p>
+  </section>
+
+  <!-- what you can do -->
+  <section class="wrap section" id="use">
+    <h2>What you can do here</h2>
+    <div class="cards two-col">
+      <a class="card link" href="monitor.html"><h3>See the whole fleet</h3>
+        <p>All 100 NASA test engines on a radar chart. Distance from the centre is the predicted remaining life, colour is the risk level.</p></a>
+      <a class="card link" href="monitor.html?engine=68&view=inspect"><h3>Inspect one engine</h3>
+        <p>Its predicted RUL, failure probability and top 3 reasons, plus a 3D engine whose parts are coloured by how much they shorten or extend life.</p></a>
+      <a class="card link" href="monitor.html?eval=1"><h3>Check against the truth</h3>
+        <p>Evaluation mode shows each test engine's real remaining life and how many failing engines were caught.</p></a>
+      <a class="card link" href="monitor.html?upload=1"><h3>Upload your own data</h3>
+        <p>A sensor file in NASA's format (26 columns, one row per engine per cycle, at least 30 cycles per engine). Nothing is retrained on it.
+          Needs the local Python server (<code>python app/server.py</code>), not available on the online version.</p></a>
+    </div>
+  </section>
+
+  <!-- data -->
+  <section class="wrap section" id="data">
+    <h2>The data</h2>
+    <div class="two">
+      <p><b>NASA C-MAPSS, subset FD001</b> (Saxena et al., 2008): simulated turbofan jet engines. 100 training engines
+        run until they fail; 100 test engines stop earlier, and NASA gives their true remaining life separately.</p>
+      <p>Every engine flies at one flight condition and develops one fault: wear of the <b>high-pressure compressor
+        (HPC)</b>. 21 sensors are recorded; 6 never change, so the model uses the other 15.</p>
+    </div>
+    <p class="note warn"><b>Limitations.</b> The engines are simulated and the model knows only this one flight condition
+      and fault. This is a student project, not a tool for real maintenance decisions.</p>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <span><b>AeroHealth</b> · UML501 Machine Learning project · Chintan Sood, Adhyan Gupta</span>
+      <span><a href="monitor.html">Fleet monitor</a> · <a href="https://github.com/agupta30be24-create/aerohealth">Code on GitHub</a></span>
+    </div>
+  </footer>
+
 </body>
 </html>

@@ -1,17 +1,14 @@
-"""AeroHealth 3D server: serves the Three.js frontend (web/) and runs the trained model on uploaded files.
+"""AeroHealth 3D website server: serves web/ and runs the trained FD001 model on uploaded files.
 
-Run from the repo root:   python app/server.py            -> http://localhost:8765
-                          python app/server.py --port 9000
+Run from the repo root:   python app/server.py     -> http://localhost:8765   (--port to change)
 
-Endpoints
-  GET  /                    3D frontend (web/index.html)
-  GET  /examples/<name>     the example upload files
-  GET  /api/health          {"ok": true}
-  POST /api/predict?model=auto|FD001|FD002|FD003|FD004   body = engine sensor file (C-MAPSS .txt or .csv)
+  GET  /                    landing page (web/index.html)
+  GET  /monitor.html        3D fleet monitor
+  GET  /examples/<name>     the example upload file
+  POST /api/predict         body = engine sensor file -> predictions, risk and SHAP as JSON
 
-Uploads go through exactly the same code as the NASA fleets (src/export_frontend.build_payload) and the Streamlit
-dashboard: Preprocessor fitted on training engines only -> trained XGBoost -> calibrated risk -> SHAP.
-Standard library only (no extra packages). Binds to localhost by default.
+Uploads use the same code as the NASA test fleet (src/export_frontend.build_payload): training scaler -> trained
+XGBoost -> calibrated risk -> SHAP. Nothing is fitted on uploaded data. Standard library only, localhost only.
 """
 import argparse
 import json
@@ -20,7 +17,7 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -29,24 +26,16 @@ import export_frontend as ef  # noqa: E402
 
 MAX_UPLOAD = 50 * 1024 * 1024
 EXAMPLES = {p.name: p for p in (ROOT / "examples").glob("*.csv")}
-_models, _lock = {}, threading.Lock()
+_model, _lock = None, threading.Lock()
 
 
-def trained(fd):
+def trained():
+    global _model
     with _lock:
-        if fd not in _models:
-            print(f"training {fd} model on its training engines (first request only)...", flush=True)
-            _models[fd] = ef.TrainedModel(fd)
-        return _models[fd]
-
-
-def predict(data, model="auto"):
-    df, notes = ah.read_engine_file(data)
-    suggestion = ah.suggest_model(df)
-    fd = suggestion[0] if model == "auto" else model
-    if fd not in ah.DATASETS:
-        raise ah.UploadError(f"Unknown model '{model}'. Use auto or one of {', '.join(ah.DATASETS)}.")
-    return ef.upload_payload(trained(fd), df, notes, suggestion)
+        if _model is None:
+            print("training the FD001 model (first upload only)...", flush=True)
+            _model = ef.TrainedModel()
+        return _model
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -61,7 +50,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/health":
-            return self._json(200, {"ok": True, "datasets": ah.DATASETS})
+            return self._json(200, {"ok": True})
         if path.startswith("/examples/"):
             p = EXAMPLES.get(path.split("/")[-1])
             if not p:
@@ -76,8 +65,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        url = urlparse(self.path)
-        if url.path != "/api/predict":
+        if urlparse(self.path).path != "/api/predict":
             return self._json(404, {"error": "Not found."})
         size = int(self.headers.get("Content-Length") or 0)
         if size <= 0:
@@ -85,9 +73,8 @@ class Handler(SimpleHTTPRequestHandler):
         if size > MAX_UPLOAD:
             return self._json(413, {"error": "File too large (limit 50 MB)."})
         data = self.rfile.read(size)
-        model = parse_qs(url.query).get("model", ["auto"])[0]
         try:
-            return self._json(200, predict(data, model))
+            return self._json(200, ef.upload_payload(trained(), ah.read_engine_file(data)))
         except ah.UploadError as e:
             return self._json(400, {"error": str(e)})
         except Exception as e:  # unexpected: report, do not crash the server
